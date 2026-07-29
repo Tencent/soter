@@ -28,4 +28,11 @@ public class SReporter {
          reporter.reportError(errCode, msg);
       }
    }
+
+   public static <T> T getExptValue(String key, T defaultValue) {
+      if (reporter != null) {
+         return reporter.getExptValue(key, defaultValue);
+      }
+      return defaultValue;
+   }
 }
