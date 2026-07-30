@@ -78,6 +78,8 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
 
     private static SyncJob syncJob = new SyncJob();
 
+    private static final SoterServiceAdapter mSoterServiceAdapter = new SoterServiceAdapter();
+
     public static int uid = 0;
 
     private SoterCoreTrebleServiceListener serviceListener;
@@ -93,7 +95,7 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
             }
 
             mSoterService.asBinder().unlinkToDeath(mDeathRecipient, 0);
-            mSoterService = null;
+            updateSoterService(null);
             if (serviceListener != null) {
                 serviceListener.onServiceBinderDied();
             }
@@ -118,7 +120,7 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
             mMainLooperHandler.removeCallbacks(retryFunc);
             try {
                 service.linkToDeath(mDeathRecipient, 0);
-                mSoterService = ISoterService.Stub.asInterface(service);
+                updateSoterService(ISoterService.Stub.asInterface(service));
             } catch (RemoteException e) {
                 SLogger.e(TAG, "soter: Binding deathRecipient is error - RemoteException"+ e.toString());
                 SReporter.reportError(ERR_ANDROID_AIDL_EXCEPTION, "SoterService interface: ISoterService.Stub.asInterface.", e);
@@ -142,7 +144,7 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
             synchronized (lock) {
                 SLogger.i(TAG, "soter: unBinding is done - Service disconnected");
                 connectState = DISCONNECT;
-                mSoterService = null;
+                updateSoterService(null);
                 if (getFib(noResponseCount) > DELAY_THRESHOLD) {
                     //when delay time large than DELAY_THRESHOLD second, reset fib value
                     SLogger.i(TAG, "soter: rest fib, now is delay %dS", getFib(noResponseCount));
@@ -163,7 +165,7 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
         public void onBindingDied(ComponentName name) {
             SLogger.i(TAG, "soter: binding died");
             connectState = DISCONNECT;
-            mSoterService = null;
+            updateSoterService(null);
             if (getFib(noResponseCount) > DELAY_THRESHOLD) {
                 //when delay time large than DELAY_THRESHOLD second, reset fib value
                 SLogger.i(TAG, "soter: rest fib, now is delay %dS", getFib(noResponseCount));
@@ -194,6 +196,11 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
                 }
             }, delay * 1000);
         }
+    }
+
+    private static void updateSoterService(ISoterService soterService) {
+        mSoterService = soterService;
+        mSoterServiceAdapter.setSoterService(soterService);
     }
 
     private void resetDisconnectCount() {
@@ -652,13 +659,7 @@ public class SoterCoreTreble extends SoterCoreBase implements ConstantsSoter, So
             return false;
         }
 
-        try {
-            return mSoterService.hasAuthKey(uid,authKeyName);
-        } catch (Exception e) {
-            SLogger.printErrStackTrace(TAG, e, "soter: hasAuthKey fail: ");
-            SReporter.reportError(ERR_ANDROID_AIDL_EXCEPTION, "SoterService aidl: hasAuthKey.", e);
-            return false;
-        }
+        return mSoterServiceAdapter.hasAuthKey(uid, authKeyName);
 
     }
 
