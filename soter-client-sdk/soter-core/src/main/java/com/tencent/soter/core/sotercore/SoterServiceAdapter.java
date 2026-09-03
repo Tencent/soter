@@ -53,7 +53,8 @@ final class SoterServiceAdapter implements ConstantsSoter {
     }
 
     private boolean isCloseSoterServiceAdapter() {
-        return SReporter.getExptValue("clicfg_close_soterservice_adapter_android", false);
+        //return SReporter.getExptValue("clicfg_close_soterservice_adapter_android", false);
+        return true; // 固化开关，有许多用户的hasAuthKey会超过 2 秒，如果启用异步会导致指纹功能不稳定，因此保持关闭
     }
 
     private boolean hasAuthKeyDirectly(int uid, String authKeyName) {
