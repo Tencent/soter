@@ -15,6 +15,9 @@ import com.tencent.soter.core.model.SLogger;
 import com.tencent.soter.wrapper.wrap_callback.SoterProcessResultBase;
 import com.tencent.soter.wrapper.wrap_core.SoterProcessErrCode;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Created by henryye on 2017/4/20.
  * The manager to manage all the soter tasks
@@ -165,6 +168,56 @@ public class SoterTaskManager implements SoterProcessErrCode {
                     });
                 }
             }
+        }
+    }
+
+    /**
+     * Snapshot the authentication tasks currently in the pool. A delayed cancellation should bind to
+     * this snapshot, so that it will not affect the tasks added after the cancellation was requested.
+     */
+    public List<BaseSoterTask> snapshotAuthCancellationTasks() {
+        List<BaseSoterTask> snapshot = new ArrayList<>();
+        synchronized (mTaskPoolLock) {
+            for(int i = 0; i < sTaskPool.size(); i++) {
+                BaseSoterTask task = sTaskPool.valueAt(i);
+                if(task instanceof AuthCancellationCallable) {
+                    snapshot.add(task);
+                }
+            }
+        }
+        SLogger.i(TAG, "soter: snapshot auth task size: %d", snapshot.size());
+        return snapshot;
+    }
+
+    /**
+     * Publish cancellation only to the given tasks, and only if they are still in the pool.
+     */
+    public void publishAuthCancellation(final List<BaseSoterTask> targets) {
+        if(targets == null || targets.isEmpty()) {
+            SLogger.i(TAG, "soter: no target to publish cancellation");
+            return;
+        }
+        SLogger.i(TAG, "soter: request publish cancellation to %d target(s)", targets.size());
+        for(final BaseSoterTask target : targets) {
+            SoterTaskThread.getInstance().postToWorker(new Runnable() {
+                @Override
+                public void run() {
+                    boolean isInPool;
+                    synchronized (mTaskPoolLock) {
+                        // 用引用相等判断，避免 hashCode 复用导致误伤新任务
+                        isInPool = sTaskPool.get(target.hashCode()) == target;
+                    }
+                    if(!isInPool) {
+                        SLogger.i(TAG, "soter: task %d not in pool anymore. skip cancellation", target.hashCode());
+                        return;
+                    }
+                    if(target instanceof AuthCancellationCallable) {
+                        if(!((AuthCancellationCallable) target).isCancelled()) {
+                            ((AuthCancellationCallable) target).callCancellationInternal();
+                        }
+                    }
+                }
+            });
         }
     }
 
