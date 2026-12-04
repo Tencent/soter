@@ -16,8 +16,11 @@ import android.support.annotation.NonNull;
 
 import com.tencent.soter.core.biometric.BiometricManagerCompat;
 import com.tencent.soter.core.model.SLogger;
+import com.tencent.soter.wrapper.wrap_task.BaseSoterTask;
 import com.tencent.soter.wrapper.wrap_task.SoterTaskManager;
 import com.tencent.soter.wrapper.wrap_task.SoterTaskThread;
+
+import java.util.List;
 
 /**
  * Created by henryye on 2017/4/24.
@@ -69,6 +72,9 @@ public class SoterBiometricCanceller {
                 });
             } else {
                 if (shouldPublishCancel) {
+                    // 绑定发起 cancel 时刻的认证任务，避免延迟兜底误伤此后新发起的认证
+                    final List<BaseSoterTask> pendingTasks =
+                            SoterTaskManager.getInstance().snapshotAuthCancellationTasks();
                     SoterTaskThread.getInstance().postToWorker(new Runnable() {
                         @Override
                         public void run() {
@@ -81,7 +87,7 @@ public class SoterBiometricCanceller {
                         @Override
                         public void run() {
                             SLogger.w(TAG, "hy: waiting for %s ms not callback to system callback. cancel manually", MAX_WAIT_EXECUTION_TIME);
-                            publishCancel();
+                            SoterTaskManager.getInstance().publishAuthCancellation(pendingTasks);
                         }
                     }, MAX_WAIT_EXECUTION_TIME);
                 } else {
